@@ -1,0 +1,69 @@
+# beichen-regions — Independent Rust/WASM region protection plugin for BeichenMC.
+commands = ["rg", "region"]
+
+command-permission-op = 2
+
+[command-permissions]
+"rg" = [
+    "worldguard.*",
+    "regions.*",
+    "worldguard.region.wand",
+    "worldguard.region.define",
+    "worldguard.region.redefine",
+    "worldguard.region.remove",
+    "worldguard.region.info",
+    "worldguard.region.list",
+    "worldguard.region.flag",
+    "worldguard.region.setpriority",
+    "worldguard.region.setparent",
+    "worldguard.region.addowner",
+    "worldguard.region.removeowner",
+    "worldguard.region.addmember",
+    "worldguard.region.removemember",
+    "worldguard.region.teleport",
+    "worldguard.reload",
+]
+"region" = [
+    "worldguard.*",
+    "regions.*",
+    "worldguard.region.wand",
+    "worldguard.region.define",
+    "worldguard.region.redefine",
+    "worldguard.region.remove",
+    "worldguard.region.info",
+    "worldguard.region.list",
+    "worldguard.region.flag",
+    "worldguard.region.setpriority",
+    "worldguard.region.setparent",
+    "worldguard.region.addowner",
+    "worldguard.region.removeowner",
+    "worldguard.region.addmember",
+    "worldguard.region.removemember",
+    "worldguard.region.teleport",
+    "worldguard.reload",
+]
+
+[permissions]
+"worldguard.*" = "op"
+"regions.*" = "op"
+"regions.bypass" = "op"
+"worldguard.region.bypass.*" = "op"
+"worldguard.region.wand" = "op"
+"worldguard.region.define" = "op"
+"worldguard.region.redefine" = "op"
+"worldguard.region.remove" = "op"
+"worldguard.region.info" = "true"
+"worldguard.region.list" = "op"
+"worldguard.region.flag" = "op"
+"worldguard.region.setpriority" = "op"
+"worldguard.region.setparent" = "op"
+"worldguard.region.addowner" = "op"
+"worldguard.region.removeowner" = "op"
+"worldguard.region.addmember" = "op"
+"worldguard.region.removemember" = "op"
+"worldguard.region.teleport" = "op"
+"worldguard.reload" = "op"
+
+[limits]
+memory_mib = 64
+call_budget_ms = 25

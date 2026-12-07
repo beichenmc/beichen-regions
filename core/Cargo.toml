@@ -1,0 +1,11 @@
+[package]
+name = "regions-core"
+description = "Pure-Rust region protection, spatial chunk indexing, flag inheritance, and YAML persistence for beichen-regions."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_yaml.workspace = true

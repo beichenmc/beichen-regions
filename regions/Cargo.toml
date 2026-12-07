@@ -1,0 +1,16 @@
+[package]
+name = "regions"
+description = "Independent Rust/WASM region protection plugin for BeichenMC with WorldGuard-compatible /rg commands and flags."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+beichen-plugin-bindings.workspace = true
+beichen-plugin-fmt.workspace = true
+regions-core = { path = "../core" }
+parking_lot.workspace = true
