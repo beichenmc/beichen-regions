@@ -1,4 +1,4 @@
-#![forbid(unsafe_code)]
+#![deny(unsafe_code)]
 //! `regions` — Independent Rust/WASM region protection plugin for BeichenMC
 //! with WorldGuard-compatible `/rg` commands, flags, spatial chunk indexing,
 //! and parent-child inheritance.
@@ -21,7 +21,8 @@ use beichen_plugin_bindings::bindings::beichenmc::plugin::{
 use beichen_plugin_fmt::minimessage_to_json;
 use parking_lot::Mutex;
 use regions_core::eval::{
-    evaluate_move_transition, query_allowed, query_command_allowed, resolve_flag_in_chain,
+    evaluate_move_transition, is_block_spread_allowed, is_fluid_flow_allowed, is_piston_allowed,
+    query_allowed, query_command_allowed, resolve_flag_in_chain, same_region_set,
 };
 use regions_core::format::{PREFIX, escape_mm, format_help, format_region_info};
 use regions_core::index::RegionManager;
@@ -577,6 +578,12 @@ impl Guest for RegionsPlugin {
                         return event;
                     }
                     let from_b = *prev_b;
+                    // Performance gate: skip host `has_permission` calls when the player
+                    // did not cross any region boundary (O(1) chunk-indexed lookup).
+                    if *prev_w == w && same_region_set(&rt.manager, &w, from_b, to_block) {
+                        rt.last_block.insert(ev.player.clone(), (w, to_block));
+                        return event;
+                    }
                     let act = actor_for(&ev.player, &w);
                     let tr = evaluate_move_transition(&rt.manager, &w, from_b, to_block, &act);
                     if !tr.allowed {
@@ -1268,3 +1275,120 @@ fn handle_command(sender: &CommandSender, args: &[String]) {
 }
 
 bindings::export!(RegionsPlugin with_types_in bindings);
+
+#[allow(unsafe_code)]
+mod block_physics {
+    wit_bindgen::generate!({
+        world: "block-physics-extension",
+        pub_export_macro: true,
+        export_macro_name: "export_block_physics",
+        inline: r#"
+            package beichenmc:block-physics@0.1.0;
+
+            interface block-physics {
+                record block-pos {
+                    x: s32,
+                    y: s32,
+                    z: s32,
+                }
+
+                on-block-piston: func(
+                    %world: string,
+                    piston: block-pos,
+                    direction: u8,
+                    extending: bool,
+                    moved-from: list<block-pos>,
+                    moved-to: list<block-pos>,
+                    destroyed: list<block-pos>,
+                ) -> bool;
+
+                on-block-from-to: func(
+                    %world: string,
+                    from-pos: block-pos,
+                    to-pos: block-pos,
+                    fluid: string,
+                ) -> bool;
+
+                on-block-spread: func(
+                    %world: string,
+                    source: block-pos,
+                    target: block-pos,
+                    block: string,
+                ) -> bool;
+            }
+
+            world block-physics-extension {
+                export block-physics;
+            }
+        "#,
+    });
+
+    pub use exports::beichenmc::block_physics::block_physics::{
+        BlockPos, Guest as BlockPhysicsGuest,
+    };
+}
+
+impl block_physics::BlockPhysicsGuest for RegionsPlugin {
+    fn on_block_piston(
+        world: String,
+        piston: block_physics::BlockPos,
+        _direction: u8,
+        _extending: bool,
+        moved_from: Vec<block_physics::BlockPos>,
+        moved_to: Vec<block_physics::BlockPos>,
+        destroyed: Vec<block_physics::BlockPos>,
+    ) -> bool {
+        let guard = RUNTIME.lock();
+        let Some(rt) = guard.as_ref() else {
+            return false;
+        };
+        let to_bc = |p: block_physics::BlockPos| BlockCoord::new(p.x, p.y, p.z);
+        let mf: Vec<BlockCoord> = moved_from.into_iter().map(to_bc).collect();
+        let mt: Vec<BlockCoord> = moved_to.into_iter().map(to_bc).collect();
+        let ds: Vec<BlockCoord> = destroyed.into_iter().map(to_bc).collect();
+        !is_piston_allowed(&rt.manager, &world, to_bc(piston), &mf, &mt, &ds)
+    }
+
+    fn on_block_from_to(
+        world: String,
+        from_pos: block_physics::BlockPos,
+        to_pos: block_physics::BlockPos,
+        fluid: String,
+    ) -> bool {
+        let guard = RUNTIME.lock();
+        let Some(rt) = guard.as_ref() else {
+            return false;
+        };
+        !is_fluid_flow_allowed(
+            &rt.manager,
+            &world,
+            BlockCoord::new(from_pos.x, from_pos.y, from_pos.z),
+            BlockCoord::new(to_pos.x, to_pos.y, to_pos.z),
+            &fluid,
+        )
+    }
+
+    fn on_block_spread(
+        world: String,
+        source: block_physics::BlockPos,
+        target: block_physics::BlockPos,
+        block: String,
+    ) -> bool {
+        let guard = RUNTIME.lock();
+        let Some(rt) = guard.as_ref() else {
+            return false;
+        };
+        !is_block_spread_allowed(
+            &rt.manager,
+            &world,
+            BlockCoord::new(source.x, source.y, source.z),
+            BlockCoord::new(target.x, target.y, target.z),
+            &block,
+        )
+    }
+}
+
+#[allow(unsafe_code)]
+const _: () = {
+    block_physics::export_block_physics!(RegionsPlugin with_types_in block_physics);
+};

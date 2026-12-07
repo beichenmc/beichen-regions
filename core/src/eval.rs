@@ -237,6 +237,151 @@ pub fn query_command_allowed(
     true
 }
 
+/// Fast-path O(1) check used before querying host permissions on `PlayerMove`:
+/// returns `true` when both coordinates belong to the exact same priority-sorted
+/// set of regions (avoiding unnecessary `has_permission` host calls).
+pub fn same_region_set(mgr: &RegionManager, world: &str, a: BlockCoord, b: BlockCoord) -> bool {
+    if a == b {
+        return true;
+    }
+    let ra = mgr.regions_at(world, a.x, a.y, a.z);
+    let rb = mgr.regions_at(world, b.x, b.y, b.z);
+    ra.len() == rb.len() && ra.iter().zip(rb.iter()).all(|(x, y)| x.id == y.id)
+}
+
+/// True if `pos` is inside any non-global region that `origin` is NOT inside.
+fn crosses_into_protected_region(
+    mgr: &RegionManager,
+    world: &str,
+    origin: BlockCoord,
+    pos: BlockCoord,
+) -> bool {
+    let origin_regions = mgr.regions_at(world, origin.x, origin.y, origin.z);
+    let target_regions = mgr.regions_at(world, pos.x, pos.y, pos.z);
+    for r in target_regions {
+        if r.is_global() {
+            continue;
+        }
+        if !origin_regions.iter().any(|o| o.id == r.id) {
+            return true;
+        }
+    }
+    false
+}
+
+/// Evaluate whether a piston push/retract is allowed across all affected coordinates.
+/// Denies when:
+/// - `pistons=deny` applies to the piston or any moved/destroyed block, OR
+/// - the piston crosses from outside into a non-global region whose `build` flag
+///   denies non-members (unless `pistons=allow` is explicitly set there).
+pub fn is_piston_allowed(
+    mgr: &RegionManager,
+    world: &str,
+    piston: BlockCoord,
+    moved_from: &[BlockCoord],
+    moved_to: &[BlockCoord],
+    destroyed: &[BlockCoord],
+) -> bool {
+    if !query_allowed(mgr, world, piston.x, piston.y, piston.z, FlagKey::Pistons, None) {
+        return false;
+    }
+    for &pos in moved_from.iter().chain(moved_to.iter()).chain(destroyed.iter()) {
+        if !query_allowed(mgr, world, pos.x, pos.y, pos.z, FlagKey::Pistons, None) {
+            return false;
+        }
+        if crosses_into_protected_region(mgr, world, piston, pos) {
+            let explicit_allow = mgr
+                .regions_at(world, pos.x, pos.y, pos.z)
+                .into_iter()
+                .filter(|r| !r.is_global())
+                .any(|r| {
+                    resolve_flag_in_chain(mgr, world, r, FlagKey::Pistons)
+                        .and_then(FlagValue::as_state)
+                        == Some(TriState::Allow)
+                });
+            if !explicit_allow
+                && !query_allowed(mgr, world, pos.x, pos.y, pos.z, FlagKey::Build, None)
+            {
+                return false;
+            }
+        }
+    }
+    true
+}
+
+/// Evaluate whether fluid (`minecraft:water` or `minecraft:lava`) may flow from `from` to `to`.
+pub fn is_fluid_flow_allowed(
+    mgr: &RegionManager,
+    world: &str,
+    from: BlockCoord,
+    to: BlockCoord,
+    fluid: &str,
+) -> bool {
+    let flag = if fluid.contains("lava") {
+        FlagKey::LavaFlow
+    } else {
+        FlagKey::WaterFlow
+    };
+    if !query_allowed(mgr, world, to.x, to.y, to.z, flag, None) {
+        return false;
+    }
+    if crosses_into_protected_region(mgr, world, from, to) {
+        let explicit_allow = mgr
+            .regions_at(world, to.x, to.y, to.z)
+            .into_iter()
+            .filter(|r| !r.is_global())
+            .any(|r| {
+                resolve_flag_in_chain(mgr, world, r, flag).and_then(FlagValue::as_state)
+                    == Some(TriState::Allow)
+            });
+        if !explicit_allow
+            && !query_allowed(mgr, world, to.x, to.y, to.z, FlagKey::Build, None)
+        {
+            return false;
+        }
+    }
+    true
+}
+
+/// Evaluate whether fire spread / burnout / lava ignition from `source` to `target` is allowed.
+pub fn is_block_spread_allowed(
+    mgr: &RegionManager,
+    world: &str,
+    source: BlockCoord,
+    target: BlockCoord,
+    block: &str,
+) -> bool {
+    let flag = if block.contains("lava") {
+        FlagKey::LavaFire
+    } else {
+        FlagKey::FireSpread
+    };
+    if !query_allowed(mgr, world, target.x, target.y, target.z, flag, None) {
+        return false;
+    }
+    if flag == FlagKey::FireSpread
+        && !query_allowed(mgr, world, source.x, source.y, source.z, FlagKey::FireSpread, None)
+    {
+        return false;
+    }
+    if crosses_into_protected_region(mgr, world, source, target) {
+        let explicit_allow = mgr
+            .regions_at(world, target.x, target.y, target.z)
+            .into_iter()
+            .filter(|r| !r.is_global())
+            .any(|r| {
+                resolve_flag_in_chain(mgr, world, r, flag).and_then(FlagValue::as_state)
+                    == Some(TriState::Allow)
+            });
+        if !explicit_allow
+            && !query_allowed(mgr, world, target.x, target.y, target.z, FlagKey::Build, None)
+        {
+            return false;
+        }
+    }
+    true
+}
+
 /// Evaluate region entry/exit permissions and greeting/farewell messages when moving
 /// from `from` to `to` in `world`.
 pub fn evaluate_move_transition(

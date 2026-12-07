@@ -196,6 +196,7 @@ dependencies = [
  "beichen-plugin-fmt",
  "parking_lot",
  "regions-core",
+ "wit-bindgen",
 ]
 
 [[package]]
