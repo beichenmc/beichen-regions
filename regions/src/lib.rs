@@ -830,11 +830,28 @@ fn handle_command(sender: &CommandSender, args: &[String]) {
             }
             let Some(pid) = require_player(sender) else { return };
             let Some(loc) = player::position(&pid) else { return };
-            let coord = BlockCoord::new(
-                loc.pos.x.floor() as i32,
-                loc.pos.y.floor() as i32,
-                loc.pos.z.floor() as i32,
-            );
+            let coord = if args.len() >= 4 {
+                match (
+                    args[1].parse::<i32>(),
+                    args[2].parse::<i32>(),
+                    args[3].parse::<i32>(),
+                ) {
+                    (Ok(x), Ok(y), Ok(z)) => BlockCoord::new(x, y, z),
+                    _ => {
+                        reply_mm(
+                            sender,
+                            &format!("{PREFIX}<red>Usage: /rg {sub} [x y z]</red>"),
+                        );
+                        return;
+                    }
+                }
+            } else {
+                BlockCoord::new(
+                    loc.pos.x.floor() as i32,
+                    loc.pos.y.floor() as i32,
+                    loc.pos.z.floor() as i32,
+                )
+            };
             let sel = rt.selections.entry(pid).or_default();
             if sel.world.as_deref() != Some(loc.world.as_str()) {
                 sel.world = Some(loc.world);
