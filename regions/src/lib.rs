@@ -1276,57 +1276,7 @@ fn handle_command(sender: &CommandSender, args: &[String]) {
 
 bindings::export!(RegionsPlugin with_types_in bindings);
 
-#[allow(unsafe_code)]
-mod block_physics {
-    wit_bindgen::generate!({
-        world: "block-physics-extension",
-        pub_export_macro: true,
-        export_macro_name: "export_block_physics",
-        inline: r#"
-            package beichenmc:block-physics@0.1.0;
-
-            interface block-physics {
-                record block-pos {
-                    x: s32,
-                    y: s32,
-                    z: s32,
-                }
-
-                on-block-piston: func(
-                    %world: string,
-                    piston: block-pos,
-                    direction: u8,
-                    extending: bool,
-                    moved-from: list<block-pos>,
-                    moved-to: list<block-pos>,
-                    destroyed: list<block-pos>,
-                ) -> bool;
-
-                on-block-from-to: func(
-                    %world: string,
-                    from-pos: block-pos,
-                    to-pos: block-pos,
-                    fluid: string,
-                ) -> bool;
-
-                on-block-spread: func(
-                    %world: string,
-                    source: block-pos,
-                    target: block-pos,
-                    block: string,
-                ) -> bool;
-            }
-
-            world block-physics-extension {
-                export block-physics;
-            }
-        "#,
-    });
-
-    pub use exports::beichenmc::block_physics::block_physics::{
-        BlockPos, Guest as BlockPhysicsGuest,
-    };
-}
+use beichen_plugin_bindings::bindings::block_physics;
 
 impl block_physics::BlockPhysicsGuest for RegionsPlugin {
     fn on_block_piston(
