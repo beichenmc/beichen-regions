@@ -1,55 +1,31 @@
-# beichen-regions
+# Beichen Regions
 
-Independent Rust/WASM region protection plugin for BeichenMC with WorldGuard-compatible `/rg` (`/region`) commands, flags, spatial chunk indexing, and parent-child inheritance.
+Native Blood cuboid region protection plugin for BeichenMC with priorities, parent inheritance, owners, members, and flags.
 
-Target runtime: **BeichenMC `v0.3.0-mc26.4`** (`beichenmc:plugin@0.14.0` WIT / `wasm32-wasip2`).
+**v1.0.0-alpha.1 · BeichenMC v1.0.0-alpha.1 · Linux x86_64 · MIT**
 
-## Features
+Enforces spatial protection across block edits, interactions, movement, and damage using named cuboid regions with priorities, parent inheritance, owner/member lists, and configurable flags including teleport points.
 
-- **Cuboid, 2D polygon (`min_y..=max_y`), and `__global__` regions** with priority ordering and parent-child flag/member inheritance (including cycle detection).
-- **Spatial chunk-grid index** (`(world, chunk_x, chunk_z) -> Vec<RegionId>`) for O(regions-in-chunk) hot queries.
-- **Dynamic listener muting** (`events.set-listening`) so `PlayerMove`, `CreatureSpawn`, `PlayerCommandPreprocess`, `Explode`, `DropItem`, and `PickupItem` incur zero overhead when unused.
-- **Owners & members** by player UUID/name or permission group (`g:<group>`), plus bypass permissions (`worldguard.region.bypass.<world>`, `regions.bypass`).
-- **26 core flags**: `build`, `block-break`, `block-place`, `interact`, `use`, `chest-access`, `pvp`, `invincible`, `fall-damage`, `mob-spawning`, `mob-damage`, `tnt`, `creeper-explosion`, `fire-spread`, `lighter`, `lava-fire`, `item-drop`, `item-pickup`, `entry`, `exit`, `greeting`, `farewell`, `entry-deny-message`, `blocked-cmds`, `allowed-cmds`, `teleport`.
-- **Built-in selection wand** (`/rg wand`, `/rg pos1`, `/rg pos2`) plus full `/rg` management CLI and YAML persistence (`config.yml`, `regions.yml`).
+Commands: `/rg` (`/region`) with `wand`, `pos1`, `pos2`, `define`, `redefine`, `remove`, `info`, `list`, `flag`, `priority`, `setparent`, `addowner`, `removeowner`, `addmember`, `removemember`, `tp`, and `reload`.
 
-## Commands & Permissions
+Native package: `xb_regions` (live-reloadable, `caps: []`).
 
-| Command | Permission | Description |
-|---|---|---|
-| `/rg wand`, `/rg pos1`, `/rg pos2` | `worldguard.region.wand` | Selection wand and corner setters |
-| `/rg define <id>` | `worldguard.region.define` | Define cuboid region from selection |
-| `/rg redefine <id>` | `worldguard.region.redefine` | Update region bounds |
-| `/rg remove <id>` | `worldguard.region.remove` | Remove a region |
-| `/rg info [id]` | `worldguard.region.info` | Inspect region details |
-| `/rg list [world]` | `worldguard.region.list` | List regions in a world |
-| `/rg flag <id> <flag> [value]` | `worldguard.region.flag` | Set or clear a flag |
-| `/rg priority <id> <int>` | `worldguard.region.setpriority` | Set region priority |
-| `/rg setparent <id> <parent\|none>` | `worldguard.region.setparent` | Set or clear parent region |
-| `/rg addowner\|removeowner <id> <target>` | `worldguard.region.addowner` / `removeowner` | Manage owners |
-| `/rg addmember\|removemember <id> <target>` | `worldguard.region.addmember` / `removemember` | Manage members |
-| `/rg teleport <id>` | `worldguard.region.teleport` | Teleport to region |
-| `/rg reload` | `worldguard.reload` | Reload YAML files |
+## Install
 
-## Build & Test
+Download `xb_regions.so` and `SHA256SUMS` from the [alpha release](https://github.com/beichenmc/beichen-regions/releases/tag/v1.0.0-alpha.1). Run `sha256sum -c SHA256SUMS` in the download directory. With the server stopped, copy the verified libraries into `plugins/` and start BeichenMC with `--plugin-dir ./plugins`. Replace files with the same names rather than loading duplicate copies.
 
-```bash
-rustup target add wasm32-wasip2
-cargo build --release -p regions --target wasm32-wasip2
+Native plugins run in the server process. Only load trusted code. Back up your data and test in a separate server directory before migrating; this alpha does not guarantee feature or data compatibility with [Rust/WASM v0.5](https://github.com/beichenmc/beichen-regions/tree/rust-v0.5).
+
+## Build and test
+
+Install [Blood 0.0.23](https://github.com/anomalyco/blood/releases/tag/v0.0.23), Clang 16+ and GNU binutils. From the repository root:
+
+```sh
+./build.sh
 ```
 
-Output component: `target/wasm32-wasip2/release/regions.wasm` (deploy alongside `regions/plugin.toml` renamed to `regions.toml`).
-
-### Host unit tests (`regions-core`)
-
-```bash
-cargo test --target x86_64-pc-windows-gnu -p regions-core
-```
+This checks and tests the workspace, then writes the native libraries and checksums to `dist/`. The [BeichenMC SDK snapshot](https://github.com/beichenmc/beichenmc/tree/e2c9d90a37ef1d018fd225722fb59e318aa90fee/pkg/xb_api) is included in `vendor/` with `xb_math`. No engine checkout or Rust toolchain is required.
 
 ## Interoperability Notice
 
-This is an independent Rust implementation built for BeichenMC. No upstream source code is copied or bundled. Not affiliated with or endorsed by WorldGuard or its authors.
-
-## License
-
-MIT License (see `LICENSE`).
+This is an independent Blood implementation for BeichenMC. No third-party plugin source is bundled. Command and protocol names identify compatibility only; no affiliation or endorsement is implied.
